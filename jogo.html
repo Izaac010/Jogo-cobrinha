@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jogo da Cobrinha Clássico</title>
+    <style>
+        body {
+            background-color: #1a1a1a;
+            color: #fff;
+            font-family: 'Arial', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        h1 {
+            margin-bottom: 10px;
+            font-size: 2rem;
+            text-shadow: 0 0 10px #4caf50;
+        }
+
+        #score-board {
+            font-size: 1.2rem;
+            margin-bottom: 15px;
+        }
+
+        canvas {
+            border: 4px solid #4caf50;
+            background-color: #111;
+            box-shadow: 0 0 20px rgba(76, 175, 80, 0.5);
+        }
+
+        .instructions {
+            margin-top: 15px;
+            color: #888;
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>S N A K E</h1>
+    <div id="score-board">Pontuação: <span id="score">0</span></div>
+    <canvas id="gameCanvas" width="400" height="400"></canvas>
+    <div class="instructions">Use as setas do teclado (← ↑ → ↓) para jogar.</div>
+
+    <script>
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+        const scoreElement = document.getElementById("score");
+
+        // Tamanho dos blocos do jogo
+        const gridSize = 20;
+        const tileCount = canvas.width / gridSize;
+
+        // Cabeça da cobra e corpo
+        let snakeX = 10;
+        let snakeY = 10;
+        let snakeBody = [];
+
+        // Velocidade/Direção inicial (parada no começo)
+        let velocityX = 0;
+        let velocityY = 0;
+
+        // Posição da comida
+        let foodX = 5;
+        let foodY = 5;
+
+        // Pontuação e velocidade do jogo (em milissegundos)
+        let score = 0;
+        let gameSpeed = 100; 
+        let gameInterval;
+
+        // Inicia o loop do jogo
+        function startGame() {
+            placeFood();
+            gameInterval = setInterval(updateGame, gameSpeed);
+        }
+
+        // Escuta as teclas pressionadas
+        document.addEventListener("keydown", changeDirection);
+
+        function updateGame() {
+            // Mover a cobra
+            snakeX += velocityX;
+            snakeY += velocityY;
+
+            // Checar colisão com as paredes (Game Over)
+            if (snakeX < 0 || snakeX >= tileCount || snakeY < 0 || snakeY >= tileCount) {
+                gameOver();
+                return;
+            }
+
+            // Checar se a cobra comeu a comida
+            if (snakeX === foodX && snakeY === foodY) {
+                score += 10;
+                scoreElement.innerText = score;
+                placeFood();
+            } else {
+                // Remove o último pedaço se não comeu comida (mantém o tamanho)
+                if (snakeBody.length > 0) {
+                    snakeBody.pop();
+                }
+            }
+
+            // Adiciona a nova posição da cabeça no início do corpo
+            snakeBody.unshift({ x: snakeX, y: snakeY });
+
+            // Checar colisão com o próprio corpo
+            // Começa do índice 1 pois o índice 0 é a própria cabeça
+            for (let i = 1; i < snakeBody.length; i++) {
+                if (snakeX === snakeBody[i].x && snakeY === snakeBody[i].y) {
+                    gameOver();
+                    return;
+                }
+            }
+
+            // Limpar a tela antes de desenhar o próximo frame
+            ctx.fillStyle = "#111";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Desenhar a Comida
+            ctx.fillStyle = "#ff4757";
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = "#ff4757";
+            ctx.fillRect(foodX * gridSize, foodY * gridSize, gridSize - 2, gridSize - 2);
+
+            // Desenhar a Cobra
+            ctx.shadowBlur = 0; // reset shadow para a cobra
+            ctx.fillStyle = "#2ed573";
+            for (let i = 0; i < snakeBody.length; i++) {
+                // Destacar a cabeça com uma cor levemente diferente
+                ctx.fillStyle = i === 0 ? "#2ed573" : "#26af5f";
+                ctx.fillRect(snakeBody[i].x * gridSize, snakeBody[i].y * gridSize, gridSize - 2, gridSize - 2);
+            }
+        }
+
+        function changeDirection(event) {
+            const keyPressed = event.keyCode;
+            const LEFT = 37;
+            const UP = 38;
+            const RIGHT = 39;
+            const DOWN = 40;
+
+            // Evita que a cobra ande na direção oposta diretamente (ex: ir para a esquerda enquanto vai para a direita)
+            const goingUp = velocityY === -1;
+            const goingDown = velocityY === 1;
+            const goingRight = velocityX === 1;
+            const goingLeft = velocityX === -1;
+
+            if (keyPressed === LEFT && !goingRight) {
+                velocityX = -1;
+                velocityY = 0;
+            }
+            if (keyPressed === UP && !goingDown) {
+                velocityX = 0;
+                velocityY = -1;
+            }
+            if (keyPressed === RIGHT && !goingLeft) {
+                velocityX = 1;
+                velocityY = 0;
+            }
+            if (keyPressed === DOWN && !goingUp) {
+                velocityX = 0;
+                velocityY = 1;
+            }
+        }
+
+        function placeFood() {
+            // Gera posições aleatórias para a comida
+            foodX = Math.floor(Math.random() * tileCount);
+            foodY = Math.floor(Math.random() * tileCount);
+
+            // Garante que a comida não apareça em cima da cobra
+            for (let i = 0; i < snakeBody.length; i++) {
+                if (foodX === snakeBody[i].x && foodY === snakeBody[i].y) {
+                    placeFood();
+                    break;
+                }
+            }
+        }
+
+        function gameOver() {
+            clearInterval(gameInterval);
+            alert(`Fim de Jogo! Sua pontuação foi: ${score}`);
+            // Reinicia o estado do jogo
+            snakeX = 10;
+            snakeY = 10;
+            snakeBody = [];
+            velocityX = 0;
+            velocityY = 0;
+            score = 0;
+            scoreElement.innerText = score;
+            startGame();
+        }
+
+        // Inicializa o jogo pela primeira vez
+        startGame();
+    </script>
+</body>
+</html>
